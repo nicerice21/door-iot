@@ -13,25 +13,25 @@ TWELITE 1 台とリードスイッチでドアの開閉を検知し、PC の常�
 
 ## 概要
 
-| 項目 | 内容 |
-| :--- | :--- |
-| 目的 | ドアの開閉と「開いてからの経過時間」を、認証なしの Web で誰でも確認できるようにする |
-| 子機 | TWELITE DIP + リードスイッチ (NO) + 電池。プロトタイプは 1 台 |
+| 項目         | 内容                                                                                   |
+| :----------- | :------------------------------------------------------------------------------------- |
+| 目的         | ドアの開閉と「開いてからの経過時間」を、認証なしの Web で誰でも確認できるようにする    |
+| 子機         | TWELITE DIP + リードスイッチ (NO) + 電池。プロトタイプは 1 台                          |
 | ゲートウェイ | Windows: タスクトレイアプリ（WinForms）／Ubuntu: ヘッドレス（systemd）。受信処理は共通 |
-| クラウド | Azure Functions（.NET 8 Isolated）+ Table Storage + Static Web Apps（Free） |
-| Web | React + TypeScript。5 秒ごとのポーリングで更新（認証なし・全体公開） |
-| 予算 | Azure for Students の無料枠内で運用できる SKU のみ |
+| クラウド     | Azure Functions（.NET 8 Isolated）+ Table Storage + Static Web Apps（Free）            |
+| Web          | React + TypeScript。5 秒ごとのポーリングで更新（認証なし・全体公開）                   |
+| 予算         | Azure for Students の無料枠内で運用できる SKU のみ                                     |
 
 ## 主な機能
 
-| 機能 | 内容 |
-| :--- | :--- |
-| **状態表示** | `開` / `閉` / `オフライン`、開いてからの経過時間を毎秒更新（5分で黄・30分で赤） |
-| **開閉履歴** | 直近 20 件の開閉と開放時間。カードの「履歴」から表示 |
+| 機能         | 内容                                                                                  |
+| :----------- | :------------------------------------------------------------------------------------ |
+| **状態表示** | `開` / `閉` / `オフライン`、開いてからの経過時間を毎秒更新（5分で黄・30分で赤）       |
+| **開閉履歴** | 直近 20 件の開閉と開放時間。カードの「履歴」から表示                                  |
 | **電池電圧** | 1 時間ごとの推移グラフ、最新・最小・平均、低下量から寿命の目安を推定。2.5V 未満で警告 |
-| **利用状況** | 開いた回数・平均／最長／合計の開放時間、日別・時間帯別の分布 |
-| **死活監視** | 親機（PC）と子機の 2 階層。最終受信としきい値から判定 |
-| **再送** | 送信に失敗したテレメトリはローカルに保存し、API 復旧後に受信順で再送 |
+| **利用状況** | 開いた回数・平均／最長／合計の開放時間、日別・時間帯別の分布                          |
+| **死活監視** | 親機（PC）と子機の 2 階層。最終受信としきい値から判定                                 |
+| **再送**     | 送信に失敗したテレメトリはローカルに保存し、API 復旧後に受信順で再送                  |
 
 ## システム構成
 
@@ -94,16 +94,16 @@ sequenceDiagram
 
 ## 構成と責務
 
-| プロジェクト | 役割 |
-| :--- | :--- |
-| `src/DoorMonitor.Core` | ドメインモデル、開閉の状態遷移、デバウンス、死活判定、TWELITE 電文パーサ |
-| `src/DoorMonitor.Gateway.Core` | シリアル受信、再送キュー、API 送信、設定（両ホストで共有） |
-| `src/DoorMonitor.Gateway` | Windows 用のタスクトレイ UI |
-| `src/DoorMonitor.Gateway.Cli` | Ubuntu 用のヘッドレス実行ファイル `doormonitor-gateway` |
-| `src/DoorMonitor.Functions` | HTTP API 6 本、Table / InMemory リポジトリ |
-| `web` | 状態カード、履歴、電池グラフ、利用統計 |
-| `infra/main.bicep` | Azure リソース定義 |
-| `scripts/deploy.ps1` | Bicep・Functions・Web をまとめてデプロイ |
+| プロジェクト                   | 役割                                                                     |
+| :----------------------------- | :----------------------------------------------------------------------- |
+| `src/DoorMonitor.Core`         | ドメインモデル、開閉の状態遷移、デバウンス、死活判定、TWELITE 電文パーサ |
+| `src/DoorMonitor.Gateway.Core` | シリアル受信、再送キュー、API 送信、設定（両ホストで共有）               |
+| `src/DoorMonitor.Gateway`      | Windows 用のタスクトレイ UI                                              |
+| `src/DoorMonitor.Gateway.Cli`  | Ubuntu 用のヘッドレス実行ファイル `doormonitor-gateway`                  |
+| `src/DoorMonitor.Functions`    | HTTP API 6 本、Table / InMemory リポジトリ                               |
+| `web`                          | 状態カード、履歴、電池グラフ、利用統計                                   |
+| `infra/main.bicep`             | Azure リソース定義                                                       |
+| `scripts/deploy.ps1`           | Bicep・Functions・Web をまとめてデプロイ                                 |
 
 <details>
 <summary>リポジトリ構成（ツリー）</summary>
@@ -129,9 +129,16 @@ door-iot/
 ├─ DoorMonitor.sln
 └─ Directory.Build.props
 ```
+
 </details>
 
 ## クイックスタート
+
+### 0. 子機の構成
+
+以下に子機の回路図を示します．
+
+<div align="center"><img src="./docs/images/circuit-diagram.png" width="400"></div>
 
 ### 1. Web 画面だけ動かす（ダミーデータ）
 
@@ -154,10 +161,10 @@ func start --project src\DoorMonitor.Functions
 
 ### 3. ゲートウェイを動かす
 
-| OS | 実行 | 設定の保存先 |
-| :--- | :--- | :--- |
-| Windows | `dotnet run --project src\DoorMonitor.Gateway` | `%LOCALAPPDATA%\DoorMonitor\gateway.settings.json` |
-| Ubuntu | `dotnet publish src/DoorMonitor.Gateway.Cli -p:PublishProfile=linux-x64` → `./doormonitor-gateway` | `~/.local/share/DoorMonitor/gateway.settings.json` |
+| OS      | 実行                                                                                               | 設定の保存先                                       |
+| :------ | :------------------------------------------------------------------------------------------------- | :------------------------------------------------- |
+| Windows | `dotnet run --project src\DoorMonitor.Gateway`                                                     | `%LOCALAPPDATA%\DoorMonitor\gateway.settings.json` |
+| Ubuntu  | `dotnet publish src/DoorMonitor.Gateway.Cli -p:PublishProfile=linux-x64` → `./doormonitor-gateway` | `~/.local/share/DoorMonitor/gateway.settings.json` |
 
 - Windows はタスクトレイの「設定...」、Ubuntu は設定ファイルとコマンドライン引数（`--com-port` / `--api-base-url` / `--api-key`）で設定します。
 - Ubuntu はシリアルデバイスへアクセスするため、実行ユーザーを `dialout` グループへ追加してください。
@@ -187,10 +194,10 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-| OS | 配布物 |
-| :--- | :--- |
-| Windows | `DoorMonitor.Gateway-vX.Y.Z-win-x64.zip`（exe・README・LICENSE） |
-| Ubuntu | `DoorMonitor.Gateway-vX.Y.Z-linux-x64.tar.gz`（実行ファイル・README・LICENSE） |
+| OS      | 配布物                                                                         |
+| :------ | :----------------------------------------------------------------------------- |
+| Windows | `DoorMonitor.Gateway-vX.Y.Z-win-x64.zip`（exe・README・LICENSE）               |
+| Ubuntu  | `DoorMonitor.Gateway-vX.Y.Z-linux-x64.tar.gz`（実行ファイル・README・LICENSE） |
 
 それぞれ `.sha256` を添付します。exe は署名していないため、Windows では初回起動時に SmartScreen の警告が出る場合があります。
 
@@ -208,11 +215,11 @@ Bicep の検証・デプロイ、Web と Functions の配置、`GET /api/doors` 
 
 ## ドキュメント
 
-| ドキュメント | 内容 |
-| :--- | :--- |
-| [docs/requirements.md](docs/requirements.md) | 要件定義（設計の正本） |
-| [docs/development.md](docs/development.md) | 構成、API、Table の構造、Web、ゲートウェイ、CI |
-| [docs/deployment.md](docs/deployment.md) | Azure リソース、デプロイ、systemd、カスタムドメイン |
+| ドキュメント                                 | 内容                                                |
+| :------------------------------------------- | :-------------------------------------------------- |
+| [docs/requirements.md](docs/requirements.md) | 要件定義（設計の正本）                              |
+| [docs/development.md](docs/development.md)   | 構成、API、Table の構造、Web、ゲートウェイ、CI      |
+| [docs/deployment.md](docs/deployment.md)     | Azure リソース、デプロイ、systemd、カスタムドメイン |
 
 ## 実装範囲と残課題
 
