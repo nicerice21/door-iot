@@ -91,8 +91,12 @@ jobs:
         run: az bicep build --file infra/main.bicep --stdout > /dev/null
 
   gateway-linux:
-    name: Gateway (linux-x64)
+    name: Gateway (${{ matrix.rid }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        rid: [linux-x64, linux-arm64]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -108,13 +112,19 @@ jobs:
       - name: Publish
         run: >
           dotnet publish src/DoorMonitor.Gateway.Cli
-          -p:PublishProfile=linux-x64
+          -p:PublishProfile=${{ matrix.rid }}
           -p:DebugType=None
           -p:DebugSymbols=false
           -o out
 
-      - name: Smoke test
+      - name: Smoke test (linux-x64)
+        # x64 ランナー上では arm64 バイナリを実行できないため、x64 のみ実行する。
+        if: matrix.rid == 'linux-x64'
         run: ./out/doormonitor-gateway --version
+
+      - name: Verify architecture (linux-arm64)
+        if: matrix.rid == 'linux-arm64'
+        run: file out/doormonitor-gateway
 
   gateway-publish:
     name: Gateway publish (win-x64)

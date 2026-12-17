@@ -11,6 +11,7 @@
   - `cd web` → `npm install` → `npm test` → `npm run build` → `npm run lint`
   - `dotnet publish src\DoorMonitor.Gateway -p:PublishProfile=win-x64`
   - `dotnet publish src\DoorMonitor.Gateway.Cli -p:PublishProfile=linux-x64 -p:DebugType=None -p:DebugSymbols=false`（単一ファイル `publish\gateway-linux\doormonitor-gateway`）
+  - `dotnet publish src\DoorMonitor.Gateway.Cli -p:PublishProfile=linux-arm64 -p:DebugType=None -p:DebugSymbols=false`（単一ファイル `publish\gateway-linux-arm64\doormonitor-gateway`。Raspberry Pi 4 用 ARM64。ELF ヘッダで AArch64 を確認済み）
   - WSL2 Ubuntu 26.04 で linux-x64 版を実行（pty をシリアルポートに見立て、偽 API へ送信するところまで。実機 MONOSTICK では未確認）
   - `azurite --location .azurite` と `func start --project src\DoorMonitor.Functions`（Table モードで API 通し確認済み）
   - `bicep build infra\main.bicep`（Bicep CLI 0.49.2。CI では `az bicep build`）

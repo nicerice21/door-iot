@@ -17,7 +17,7 @@ TWELITE 1 台とリードスイッチでドアの開閉を検知し、PC の常�
 | :----------- | :------------------------------------------------------------------------------------- |
 | 目的         | ドアの開閉と「開いてからの経過時間」を、認証なしの Web で誰でも確認できるようにする    |
 | 子機         | TWELITE DIP + リードスイッチ (NO) + 電池。プロトタイプは 1 台                          |
-| ゲートウェイ | Windows: タスクトレイアプリ（WinForms）／Ubuntu: ヘッドレス（systemd）。受信処理は共通 |
+| ゲートウェイ | Windows: タスクトレイアプリ（WinForms）／Ubuntu・Raspberry Pi: ヘッドレス（systemd）。受信処理は共通 |
 | クラウド     | Azure Functions（.NET 8 Isolated）+ Table Storage + Static Web Apps（Free）            |
 | Web          | React + TypeScript。5 秒ごとのポーリングで更新（認証なし・全体公開）                   |
 | 予算         | Azure for Students の無料枠内で運用できる SKU のみ                                     |
@@ -45,7 +45,7 @@ flowchart TB
         MONO["MONOSTICK-R（USB 接続）"]
         CORE["DoorMonitor.Gateway.Core<br/>パース・デバウンス<br/>再送キュー・HTTPS 送信・設定"]
         WIN["DoorMonitor.Gateway<br/>Windows タスクトレイ"]
-        LINUX["DoorMonitor.Gateway.Cli<br/>Ubuntu ヘッドレス（systemd）"]
+        LINUX["DoorMonitor.Gateway.Cli<br/>Ubuntu / Raspberry Pi ヘッドレス（systemd）"]
         WIN -. 共有 .-> CORE
         LINUX -. 共有 .-> CORE
     end
@@ -99,7 +99,7 @@ sequenceDiagram
 | `src/DoorMonitor.Core`         | ドメインモデル、開閉の状態遷移、デバウンス、死活判定、TWELITE 電文パーサ |
 | `src/DoorMonitor.Gateway.Core` | シリアル受信、再送キュー、API 送信、設定（両ホストで共有）               |
 | `src/DoorMonitor.Gateway`      | Windows 用のタスクトレイ UI                                              |
-| `src/DoorMonitor.Gateway.Cli`  | Ubuntu 用のヘッドレス実行ファイル `doormonitor-gateway`                  |
+| `src/DoorMonitor.Gateway.Cli`  | Ubuntu / Raspberry Pi 用のヘッドレス実行ファイル `doormonitor-gateway`          |
 | `src/DoorMonitor.Functions`    | HTTP API 6 本、Table / InMemory リポジトリ                               |
 | `web`                          | 状態カード、履歴、電池グラフ、利用統計                                   |
 | `infra/main.bicep`             | Azure リソース定義                                                       |
@@ -165,9 +165,10 @@ func start --project src\DoorMonitor.Functions
 | :------ | :------------------------------------------------------------------------------------------------- | :------------------------------------------------- |
 | Windows | `dotnet run --project src\DoorMonitor.Gateway`                                                     | `%LOCALAPPDATA%\DoorMonitor\gateway.settings.json` |
 | Ubuntu  | `dotnet publish src/DoorMonitor.Gateway.Cli -p:PublishProfile=linux-x64` → `./doormonitor-gateway` | `~/.local/share/DoorMonitor/gateway.settings.json` |
+| Raspberry Pi 4 | `dotnet publish src/DoorMonitor.Gateway.Cli -p:PublishProfile=linux-arm64` → `./doormonitor-gateway` | `~/.local/share/DoorMonitor/gateway.settings.json` |
 
-- Windows はタスクトレイの「設定...」、Ubuntu は設定ファイルとコマンドライン引数（`--com-port` / `--api-base-url` / `--api-key`）で設定します。
-- Ubuntu はシリアルデバイスへアクセスするため、実行ユーザーを `dialout` グループへ追加してください。
+- Windows はタスクトレイの「設定...」、Ubuntu / Raspberry Pi は設定ファイルとコマンドライン引数（`--com-port` / `--api-base-url` / `--api-key`）で設定します。
+- Ubuntu / Raspberry Pi はシリアルデバイスへアクセスするため、実行ユーザーを `dialout` グループへ追加してください。
 - 常駐化（systemd）は [docs/deployment.md 6.2](docs/deployment.md#62-ubuntuヘッドレス--systemd) を参照してください。
 
 ## ビルドとテスト
@@ -187,7 +188,7 @@ CI（`.github/workflows/ci.yml`）が .NET・Web・Bicep と Ubuntu 用ゲート
 
 ## リリース（ゲートウェイの配布）
 
-`v1.0.0` のようなタグを push すると、Windows と Ubuntu の実行ファイルをビルドして GitHub Release に添付します。
+`v1.0.0` のようなタグを push すると、Windows・Ubuntu（x64）・Raspberry Pi 4（ARM64）の実行ファイルをビルドして GitHub Release に添付します。
 
 ```powershell
 git tag v1.0.0
@@ -198,6 +199,7 @@ git push origin v1.0.0
 | :------ | :----------------------------------------------------------------------------- |
 | Windows | `DoorMonitor.Gateway-vX.Y.Z-win-x64.zip`（exe・README・LICENSE）               |
 | Ubuntu  | `DoorMonitor.Gateway-vX.Y.Z-linux-x64.tar.gz`（実行ファイル・README・LICENSE） |
+| Raspberry Pi 4 | `DoorMonitor.Gateway-vX.Y.Z-linux-arm64.tar.gz`（実行ファイル・README・LICENSE） |
 
 それぞれ `.sha256` を添付します。exe は署名していないため、Windows では初回起動時に SmartScreen の警告が出る場合があります。
 
@@ -223,7 +225,7 @@ Bicep の検証・デプロイ、Web と Functions の配置、`GET /api/doors` 
 
 ## 実装範囲と残課題
 
-- **実装済み**: 電文パース、開閉の状態遷移、API 6 本、開閉履歴、電池電圧の履歴・寿命推定・電圧警告、利用統計、Windows / Ubuntu のゲートウェイ、再送キュー、Bicep、デプロイ、実機での通し確認、リリースワークフロー
+- **実装済み**: 電文パース、開閉の状態遷移、API 6 本、開閉履歴、電池電圧の履歴・寿命推定・電圧警告、利用統計、Windows / Ubuntu / Raspberry Pi 4 のゲートウェイ、再送キュー、Bicep、デプロイ、実機での通し確認、リリースワークフロー
 - **対象外**: 複数台運用、フロアマップ表示、表示メタデータの管理 API/UI
 - **残課題（運用上の改善）**: オフライン表示の実機確認、CD の自動化、Timer Trigger による古い履歴の削除、ハートビート欠測の検出
 

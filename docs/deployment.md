@@ -294,9 +294,9 @@ GitHub Actions から配置する場合は、取得したトークンをリポ�
 
 設定は `%LOCALAPPDATA%\DoorMonitor\gateway.settings.json` に保存されます。`ApiKey` が空のまま本番環境へ送ると 401 になるため、必ず設定してください。
 
-### 6.2 Ubuntu（ヘッドレス / systemd）
+### 6.2 Ubuntu / Raspberry Pi（ヘッドレス / systemd）
 
-画面のない Ubuntu 22.04 以降 (x64) では、GitHub Release の `linux-x64` 版を使います。
+画面のない Ubuntu 22.04 以降 (x64) では、GitHub Release の `linux-x64` 版を使います。Raspberry Pi 4（Ubuntu または Raspberry Pi OS の 64bit 版）では `linux-arm64` 版を使います。手順は同じで、配置する実行ファイルだけが異なります。
 
 1. 実行ファイルを配置します。
 

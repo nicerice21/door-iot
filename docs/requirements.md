@@ -50,9 +50,9 @@
    - プロトタイプ: 1台
    - 電源: 電池駆動（単3電池×2本 または コイン電池を想定）
 4. **PCゲートウェイ環境**:
-   - OS: Windows 10 / 11、Ubuntu 22.04 以降 (x64)
+   - OS: Windows 10 / 11、Ubuntu 22.04 以降 (x64)、Raspberry Pi 4 (ARM64)
    - スクリプト実行環境の構築を不要とし、単一バイナリで配布可能な**常駐アプリケーション（C# / .NET 8）**とする。
-   - Windows では**タスクトレイ常駐アプリ（WinForms）**、Ubuntu では**ヘッドレスの常駐プロセス（systemd）**として動作する。シリアル受信・再送キュー・API 送信の処理は共通で、ホスト（画面の有無）だけを分ける。
+   - Windows では**タスクトレイ常駐アプリ（WinForms）**、Ubuntu / Raspberry Pi では**ヘッドレスの常駐プロセス（systemd）**として動作する。シリアル受信・再送キュー・API 送信の処理は共通で、ホスト（画面の有無）だけを分ける。
 5. **対象外**:
    - 複数台運用、フロアマップ表示、表示メタデータ（部屋名・地図座標・警告閾値）の管理 API/UI は、プロトタイプの対象外とする。
 
@@ -90,8 +90,8 @@
 
 - **技術スタック**: C# (.NET 8), `System.IO.Ports.SerialPort`。シリアル受信・再送キュー・API 送信・設定の読み書きは `DoorMonitor.Gateway.Core` に置き、次の 2 つのホストから共有する。
   - Windows: Windows Forms（`NotifyIcon` によるタスクトレイ常駐）
-  - Ubuntu: コンソールアプリ（ヘッドレス、systemd で常駐）
-- **配布形態**: ランタイム同梱（Self-contained）の単一実行ファイルを ZIP で配布する（Windows は `win-x64`、Ubuntu は `linux-x64`）。
+  - Ubuntu / Raspberry Pi: コンソールアプリ（ヘッドレス、systemd で常駐）
+- **配布形態**: ランタイム同梱（Self-contained）の単一実行ファイルを ZIP で配布する（Windows は `win-x64`、Ubuntu は `linux-x64`、Raspberry Pi 4 は `linux-arm64`）。
 - **リリース配布**: `v*` タグの push で GitHub Actions が両方の実行ファイルをビルドし、GitHub Release に ZIP（実行ファイル + README + LICENSE）と SHA256 チェックサムを添付する。
 - **主な機能**:
   1. **常駐と状態表示**:
@@ -318,6 +318,7 @@
 | ゲートウェイ共通 | `DoorMonitor.Gateway.Core` (net8.0) | シリアル受信・再送キュー・API 送信・設定を両ホストで共有 |
 | Windows ゲートウェイ | C# / .NET 8 / WinForms タスクトレイ | 単一 exe（self-contained）配布 |
 | Ubuntu ゲートウェイ | C# / .NET 8 / コンソール（ヘッドレス） | 単一実行ファイル（linux-x64 / self-contained）配布 |
+| Raspberry Pi 4 ゲートウェイ | C# / .NET 8 / コンソール（ヘッドレス） | 単一実行ファイル（linux-arm64 / self-contained）配布 |
 | Web | Vite + React + TypeScript | Azure Static Web Apps へ `dist/` を配置 |
 | テスト | xUnit（Core）/ Vitest（Web） | 状態遷移・パーサ・経過時間表示の純粋関数 |
 | ローカル開発 | InMemory リポジトリ（既定） | Azure 未接続で API と Web を結合確認できる |
@@ -411,7 +412,7 @@ GitHub Actions（`.github/workflows/ci.yml`）で .NET のビルド・テスト�
 
 ### 8.10 実装状況（2026-11-26 時点）
 
-- 実装済み: `App_Twelite` 0x81 電文パース（LRC8 検証・DI1 の開閉変換）、デバウンス、開閉状態の遷移、API 6 本、Table / InMemory リポジトリ、ポーリング Web 画面、トレイアプリの骨格、Ubuntu 用ヘッドレス版、テレメトリの再送キュー、開閉履歴、電池電圧の履歴・寿命推定・電圧警告、開閉の利用統計、Bicep による Azure リソース定義、Azure へのデプロイ、実機（TWELITE + MONOSTICK）での通し確認、GitHub Release 用のリリースワークフロー（2026-11-26）。
+- 実装済み: `App_Twelite` 0x81 電文パース（LRC8 検証・DI1 の開閉変換）、デバウンス、開閉状態の遷移、API 6 本、Table / InMemory リポジトリ、ポーリング Web 画面、トレイアプリの骨格、Ubuntu / Raspberry Pi 4 用ヘッドレス版、テレメトリの再送キュー、開閉履歴、電池電圧の履歴・寿命推定・電圧警告、開閉の利用統計、Bicep による Azure リソース定義、Azure へのデプロイ、実機（TWELITE + MONOSTICK）での通し確認、GitHub Release 用のリリースワークフロー（2026-11-26）。
 - 1台構成のプロトタイプは完成とする（2026-11-23）。残課題はプロトタイプの必須機能ではなく、運用上の改善として扱う。
 - プロトタイプの対象外: 複数台運用、フロアマップ表示、表示メタデータ（部屋名・地図座標・警告閾値）の管理 API/UI。
 - 残課題: オフライン表示（電池抜き・PC停止）の実機確認、デプロイの自動化（CD）、Timer Trigger による `DoorEvents` の削除とバックグラウンド死活判定。

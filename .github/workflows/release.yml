@@ -88,7 +88,8 @@ jobs:
           3. 設定は %LOCALAPPDATA%\DoorMonitor\gateway.settings.json に保存されます。
 
           署名なしの exe のため、SmartScreen の警告が表示される場合があります。
-          同じバージョンの Ubuntu 版は DoorMonitor.Gateway-$safeTag-linux-x64.tar.gz です。
+          同じバージョンの Ubuntu 版は DoorMonitor.Gateway-$safeTag-linux-x64.tar.gz、
+          Raspberry Pi 4 (ARM64) 版は DoorMonitor.Gateway-$safeTag-linux-arm64.tar.gz です。
           "@
           $readme | Set-Content -Path (Join-Path $stageDir 'README.txt') -Encoding utf8
 
@@ -110,8 +111,12 @@ jobs:
           if-no-files-found: error
 
   linux:
-    name: Ubuntu (linux-x64)
+    name: Ubuntu (${{ matrix.rid }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        rid: [linux-x64, linux-arm64]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -129,13 +134,15 @@ jobs:
       - name: Publish and package
         env:
           TAG_NAME: ${{ github.ref_name }}
+          RID: ${{ matrix.rid }}
         run: |
           set -euo pipefail
 
           tag="$TAG_NAME"
+          rid="$RID"
           version="${tag#v}"
           safe_tag=$(printf '%s' "$tag" | sed 's/[^0-9A-Za-z._-]/-/g')
-          asset_base="DoorMonitor.Gateway-${safe_tag}-linux-x64"
+          asset_base="DoorMonitor.Gateway-${safe_tag}-${rid}"
 
           release_dir="$PWD/release"
           publish_dir="$release_dir/publish"
@@ -143,7 +150,7 @@ jobs:
           rm -rf "$release_dir"
           mkdir -p "$publish_dir" "$stage_dir"
 
-          args=(publish src/DoorMonitor.Gateway.Cli -p:PublishProfile=linux-x64 -p:DebugType=None -p:DebugSymbols=false -o "$publish_dir")
+          args=(publish src/DoorMonitor.Gateway.Cli -p:PublishProfile="$rid" -p:DebugType=None -p:DebugSymbols=false -o "$publish_dir")
           if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
             args+=("-p:Version=$version")
           else
@@ -152,14 +159,26 @@ jobs:
 
           dotnet "${args[@]}"
 
-          "$publish_dir/doormonitor-gateway" --version
+          if [[ "$rid" == "linux-x64" ]]; then
+            # x64 ランナー上では arm64 バイナリを実行できないため、x64 のみ実行して動作を確認する。
+            "$publish_dir/doormonitor-gateway" --version
+            distro="Ubuntu 22.04 以降 (x64)"
+            other="DoorMonitor.Gateway-${safe_tag}-linux-arm64.tar.gz"
+            other_desc="Raspberry Pi 4 (ARM64) 版は"
+          else
+            # arm64 バイナリは実行できないため、実行ファイルの形式だけを確認する。
+            file "$publish_dir/doormonitor-gateway"
+            distro="Raspberry Pi 4（Ubuntu / Raspberry Pi OS 64bit、ARM64）"
+            other="DoorMonitor.Gateway-${safe_tag}-linux-x64.tar.gz"
+            other_desc="Ubuntu 22.04 以降 (x64) 版は"
+          fi
 
           cp "$publish_dir/doormonitor-gateway" "$stage_dir/"
           cp LICENSE "$stage_dir/"
           cat > "$stage_dir/README.txt" <<EOF
-          DoorMonitor Gateway $tag (Ubuntu x64)
+          DoorMonitor Gateway $tag (${rid})
 
-          Ubuntu 22.04 以降 (x64) 用のヘッドレス版ゲートウェイです。
+          ${distro} 用のヘッドレス版ゲートウェイです。
 
           1. tar -xzf $asset_base.tar.gz で展開します。
           2. ./doormonitor-gateway --list-ports で MONOSTICK のポートを確認します。
@@ -169,6 +188,7 @@ jobs:
           シリアルデバイスへアクセスするため、実行ユーザーを dialout グループへ追加してください。
           常駐させる手順はリポジトリの docs/deployment.md 6.2 を参照してください。
 
+          ${other_desc} ${other} です。
           同じバージョンの Windows 版は DoorMonitor.Gateway-$safe_tag-win-x64.zip です。
           EOF
 
@@ -180,7 +200,7 @@ jobs:
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: dist-linux-x64
+          name: dist-${{ matrix.rid }}
           path: |
             release/*.tar.gz
             release/*.sha256
@@ -220,6 +240,7 @@ jobs:
 
           - Windows 10/11 (x64): \`DoorMonitor.Gateway-$safe_tag-win-x64.zip\`
           - Ubuntu 22.04 以降 (x64): \`DoorMonitor.Gateway-$safe_tag-linux-x64.tar.gz\`
+          - Raspberry Pi 4 (ARM64): \`DoorMonitor.Gateway-$safe_tag-linux-arm64.tar.gz\`
 
           ### Windows
 
@@ -229,10 +250,14 @@ jobs:
 
           設定は \`%LOCALAPPDATA%\DoorMonitor\gateway.settings.json\` に保存されます。
 
-          ### Ubuntu（ヘッドレス）
+          ### Ubuntu / Raspberry Pi 4（ヘッドレス）
 
           \`\`\`bash
+          # Ubuntu x64 の場合
           tar -xzf DoorMonitor.Gateway-$safe_tag-linux-x64.tar.gz
+          # Raspberry Pi 4 (ARM64) の場合
+          # tar -xzf DoorMonitor.Gateway-$safe_tag-linux-arm64.tar.gz
+
           ./doormonitor-gateway --list-ports
           ./doormonitor-gateway
           # 初回は ~/.local/share/DoorMonitor/gateway.settings.json を作成して終了します。
