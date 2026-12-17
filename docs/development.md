@@ -36,7 +36,7 @@ npm run lint
 | `src/DoorMonitor.Core` | ドメインモデル、開閉状態の遷移、デバウンス、死活判定、TWELITE パーサ |
 | `src/DoorMonitor.Gateway.Core` | シリアル受信、クラウド送信、再送キュー、設定の読み書き（両ホストで共有） |
 | `src/DoorMonitor.Gateway` | Windows 用のタスクトレイ UI（WinForms） |
-| `src/DoorMonitor.Gateway.Cli` | Ubuntu 用のヘッドレス実行ファイル（`doormonitor-gateway`） |
+| `src/DoorMonitor.Gateway.Cli` | Ubuntu / Raspberry Pi 用のヘッドレス実行ファイル（`doormonitor-gateway`） |
 | `src/DoorMonitor.Functions` | HTTP API、Table Storage / メモリリポジトリ |
 | `web` | 状態カード表示、ポーリング、毎秒の経過時間更新 |
 | `infra` | Azure リソース定義（Bicep） |
@@ -176,7 +176,7 @@ npm run dev
 
 ## 6. PC ゲートウェイ
 
-シリアル受信・再送キュー・API 送信・設定の読み書きは `DoorMonitor.Gateway.Core` にあり、Windows のトレイアプリと Ubuntu のヘッドレス版で共通です。違うのはホスト（画面の有無）だけです。
+シリアル受信・再送キュー・API 送信・設定の読み書きは `DoorMonitor.Gateway.Core` にあり、Windows のトレイアプリと Ubuntu / Raspberry Pi のヘッドレス版で共通です。違うのはホスト（画面の有無）だけです。
 
 - 対応電文: `App_Twelite` の 0x81（23 バイト、LRC8 チェックサム）
 - シリアル: 115200 bps / 8-N-1
@@ -193,12 +193,17 @@ dotnet run --project src\DoorMonitor.Gateway
 
 起動するとタスクトレイに常駐します。設定はトレイアイコンの「設定...」から変更でき、`%LOCALAPPDATA%\DoorMonitor\gateway.settings.json` に保存されます。
 
-### Ubuntu（ヘッドレス）
+### Ubuntu / Raspberry Pi（ヘッドレス）
 
 ```bash
 # 単一実行ファイルを作る（Windows からのクロス publish も可能）
+# x64（Ubuntu 22.04 以降など）
 dotnet publish src/DoorMonitor.Gateway.Cli -p:PublishProfile=linux-x64 -p:DebugType=None -p:DebugSymbols=false
 # → publish/gateway-linux/doormonitor-gateway
+
+# ARM64（Raspberry Pi 4。Ubuntu / Raspberry Pi OS 64bit）
+dotnet publish src/DoorMonitor.Gateway.Cli -p:PublishProfile=linux-arm64 -p:DebugType=None -p:DebugSymbols=false
+# → publish/gateway-linux-arm64/doormonitor-gateway
 
 # 実行（設定はコマンドライン引数で上書きできる）
 ./doormonitor-gateway \
@@ -261,16 +266,24 @@ dotnet publish src/DoorMonitor.Gateway.Cli -p:PublishProfile=linux-x64 -p:DebugT
 
 出力: `publish/gateway-linux/doormonitor-gateway`（self-contained / single file）。
 
+Raspberry Pi 4（linux-arm64）:
+
+```bash
+dotnet publish src/DoorMonitor.Gateway.Cli -p:PublishProfile=linux-arm64 -p:DebugType=None -p:DebugSymbols=false
+```
+
+出力: `publish/gateway-linux-arm64/doormonitor-gateway`（self-contained / single file）。
+
 ### GitHub Release の作成
 
 `v1.0.0` のようなタグを push すると、`.github/workflows/release.yml` が次を実行します。
 
 1. Core とゲートウェイのテスト（Release 構成）
 2. Windows 用の単一 exe を publish（`windows-latest`）
-3. Ubuntu 用の単一実行ファイルを publish（`ubuntu-latest`）
+3. Ubuntu 用の単一実行ファイルを publish（`ubuntu-latest`、`linux-x64` / `linux-arm64`）
 4. exe・`README.txt`・`LICENSE` を ZIP、Linux 版を tar.gz にまとめる
 5. それぞれの SHA256 チェックサムを作成
-6. GitHub Release に両方とチェックサムを添付
+6. GitHub Release にすべてとチェックサムを添付
 
 ```powershell
 git tag v1.0.0
@@ -297,7 +310,7 @@ WSL2 の Ubuntu 26.04（x64）で、実機の代わりに pty をシリアルポ
 | ジョブ | ランナー | 内容 |
 | :--- | :--- | :--- |
 | `.NET build & test` | `windows-latest` | `dotnet restore` → `dotnet build DoorMonitor.sln` → Core / Gateway のテスト → `scripts/deploy.ps1` の構文チェック |
-| `Gateway (linux-x64)` | `ubuntu-latest` | ヘッドレス版のビルドとテスト（Linux で壊れていないことの確認） |
+| `Gateway (linux-x64)` / `Gateway (linux-arm64)` | `ubuntu-latest` | ヘッドレス版のビルドとテスト（Linux で壊れていないことの確認。x64 と Raspberry Pi 4 向けの ARM64） |
 | `Web test & build` | `ubuntu-latest` | `npm ci` → `npm test` → `npm run build` → `npm run lint` |
 | `Bicep build` | `ubuntu-latest` | `az bicep build --file infra/main.bicep` |
 | `Gateway publish (win-x64)` | `windows-latest` | `main` への push 時のみ単一 exe を publish |
